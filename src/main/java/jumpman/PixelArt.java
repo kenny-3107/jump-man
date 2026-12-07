@@ -8,6 +8,7 @@ import java.util.Map;
 import jumpman.Level.Chip;
 import jumpman.Level.Ladder;
 import jumpman.Level.Platform;
+import jumpman.Level.Spikes;
 import jumpman.Level.Sweeper;
 import jumpman.Level.Vent;
 
@@ -54,6 +55,12 @@ final class PixelArt {
 
         Graphics2D playfield = (Graphics2D) g.create();
         playfield.clipRect(0, 29, Game.WIDTH, 170);
+        for (int i = 0; i < level.platforms().size(); i++) {
+            Platform platform = level.platforms().get(i);
+            if (platform.canDrop()) {
+                drawFallingPlatform(playfield, platform, game.collapseAge(i));
+            }
+        }
         for (Vent vent : level.vents()) {
             drawVent(playfield, vent, game.tick);
         }
@@ -81,7 +88,12 @@ final class PixelArt {
                     "R TO RESTART", "", "ENTER TO RESUME");
             case LEVEL_CLEAR -> {
                 Level next = game.nextLevel();
-                String hint = next.vents().isEmpty() ? "SCORE " + score(game) : "WAIT FOR THE STEAM TO STOP";
+                String hint = "SCORE " + score(game);
+                if (!next.spikes().isEmpty()) {
+                    hint = "CRACKED DECKS DROP / JUMP SPIKES";
+                } else if (!next.vents().isEmpty()) {
+                    hint = "WAIT FOR THE STEAM TO STOP";
+                }
                 drawCard(g, level.name(), "LEVEL CLEAR", 2, "NEXT - " + next.name(), hint, "ENTER TO CONTINUE");
             }
             case CLEARED -> drawCard(g, "HOME SIGNAL FOUND", "GAME CLEAR", 2,
@@ -105,7 +117,12 @@ final class PixelArt {
             }
         }
         for (Platform platform : level.platforms()) {
-            drawPlatform(g, platform);
+            if (!platform.canDrop()) {
+                drawPlatform(g, platform, platform.y());
+            }
+        }
+        for (Spikes spikes : level.spikes()) {
+            drawSpikes(g, spikes);
         }
         g.dispose();
         return stage;
@@ -122,6 +139,10 @@ final class PixelArt {
             drawRelayBanks(g);
         } else if (level == Level.STEAM_SHAFT) {
             drawSteamPipes(g);
+        } else if (level == Level.STATIC_YARD) {
+            drawSwitchyard(g);
+        } else if (level == Level.ECHO_CORE) {
+            drawEchoCore(g);
         } else {
             drawTowerBeams(g);
         }
@@ -170,6 +191,27 @@ final class PixelArt {
         }
     }
 
+    private static void drawSwitchyard(Graphics2D g) {
+        for (int x : new int[]{24, 81, 146, 205, 279}) {
+            g.drawRect(x, 38, 12, 151);
+            for (int y = 44; y < 186; y += 14) {
+                g.drawLine(x - 5, y, x + 17, y);
+                g.drawLine(x + 2, y + 3, x + 10, y + 3);
+            }
+        }
+        g.drawLine(18, 54, 300, 54);
+        g.drawLine(18, 84, 300, 84);
+    }
+
+    private static void drawEchoCore(Graphics2D g) {
+        for (int radius = 18; radius <= 72; radius += 18) {
+            g.drawOval(160 - radius, 111 - radius, radius * 2, radius * 2);
+        }
+        g.drawLine(20, 111, 300, 111);
+        g.drawLine(160, 38, 160, 187);
+        g.drawRect(20, 39, 279, 146);
+    }
+
     private static void drawHud(Graphics2D g, Game game) {
         text(g, Game.TITLE, 12, 6, 1, WHITE);
         text(g, game.levelNumber() + " / " + game.level().name(), 12, 17, 1, BRIGHT);
@@ -193,16 +235,52 @@ final class PixelArt {
         return "0".repeat(Math.max(0, 5 - value.length())) + value;
     }
 
-    private static void drawPlatform(Graphics2D g, Platform platform) {
+    private static void drawPlatform(Graphics2D g, Platform platform, int y) {
         int width = platform.right() - platform.left();
         int x = platform.left();
-        int y = platform.y();
         fill(g, WHITE, x, y, width, 1);
         fill(g, DIM, x, y + 1, width, 5);
         fill(g, MID, x, y + 6, width, 1);
         g.setColor(BRIGHT);
         for (int bolt = x + 4; bolt < platform.right() - 4; bolt += 10) {
             g.drawLine(bolt, y + 5, bolt + 3, y + 2);
+        }
+    }
+
+    private static void drawFallingPlatform(Graphics2D g, Platform platform, int age) {
+        int y = platform.y();
+        boolean dropping = age >= platform.dropDelay();
+        if (dropping) {
+            int elapsed = age - platform.dropDelay();
+            y += 2 * elapsed + elapsed * elapsed / 8;
+            for (int slot = platform.left(); slot < platform.right() - 3; slot += 7) {
+                fill(g, DIM, slot, platform.y(), 3, 1);
+            }
+        }
+        if (y >= 199) {
+            return;
+        }
+        drawPlatform(g, platform, y);
+        int center = (platform.left() + platform.right()) / 2;
+        g.setColor(BLACK);
+        g.drawPolyline(new int[]{center - 3, center + 1, center - 1, center + 3},
+                new int[]{y, y + 2, y + 4, y + 6}, 4);
+        if (age >= 0 && !dropping) {
+            int shake = (age / 5) % 2;
+            fill(g, BRIGHT, platform.left() + 3, y + 3, 4, 2);
+            fill(g, BRIGHT, platform.right() - 7, y + 3, 4, 2);
+            fill(g, MID, center - 5, y + 8 + shake, 2, 1);
+            fill(g, MID, center + 4, y + 10 - shake, 1, 2);
+        }
+    }
+
+    private static void drawSpikes(Graphics2D g, Spikes spikes) {
+        int floor = spikes.y();
+        g.setColor(WHITE);
+        for (int x = spikes.left(); x < spikes.right(); x += 6) {
+            int right = Math.min(x + 6, spikes.right());
+            g.fillPolygon(new int[]{x, (x + right) / 2, right},
+                    new int[]{floor, floor - Spikes.HEIGHT, floor}, 3);
         }
     }
 

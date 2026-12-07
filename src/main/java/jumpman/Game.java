@@ -1,9 +1,11 @@
 package jumpman;
 
+import java.util.Arrays;
 import java.util.List;
 import jumpman.Level.Chip;
 import jumpman.Level.Ladder;
 import jumpman.Level.Platform;
+import jumpman.Level.Spikes;
 import jumpman.Level.Sweeper;
 import jumpman.Level.Vent;
 
@@ -11,7 +13,8 @@ final class Game {
     static final String TITLE = "SKUPPS JUMP !";
     static final int WIDTH = 320;
     static final int HEIGHT = 224;
-    private static final List<Level> LEVELS = List.of(Level.SIGNAL_TOWER, Level.RELAY_WORKS, Level.STEAM_SHAFT);
+    private static final List<Level> LEVELS = List.of(
+            Level.SIGNAL_TOWER, Level.RELAY_WORKS, Level.STEAM_SHAFT, Level.STATIC_YARD, Level.ECHO_CORE);
 
     private static final double RUN_SPEED = 1.95;
     private static final double GROUND_ACCELERATION = 0.78;
@@ -27,6 +30,7 @@ final class Game {
     private static final int HALF_WIDTH = 4;
     private static final int PLAYER_HEIGHT = 12;
     private static final int INTRO_PANEL_TICKS = 250;
+    private static final int PLATFORM_REBUILD_TICKS = 145;
 
     enum Screen { TITLE, INTRO, PLAYING, PAUSED, LEVEL_CLEAR, CLEARED, GAME_OVER }
     enum IntroScene { TUNING, PORTAL, ON_AIR }
@@ -35,6 +39,7 @@ final class Game {
 
     private int levelIndex;
     private boolean[] collected;
+    private int[] dropStartedAt;
     Screen screen = Screen.TITLE;
     IntroScene introScene = IntroScene.TUNING;
     int sceneTick;
@@ -107,6 +112,7 @@ final class Game {
 
     private void resetLevel() {
         collected = new boolean[level().chips().size()];
+        dropStartedAt = new int[level().platforms().size()];
         chipCount = 0;
         tick = 0;
         invincible = 0;
@@ -181,14 +187,21 @@ final class Game {
 
         if (invincible == 0) {
             for (Sweeper sweeper : level.sweepers()) {
-                if (touches(sweeper.x(tick), sweeper.y() - 8, sweeper.y(), 6)) {
+                if (touchesDeckHazard(sweeper.x(tick), sweeper.y(), 8, 6)) {
                     loseLife();
                     return;
                 }
             }
             for (Vent vent : level.vents()) {
                 if (vent.phase(tick) == Vent.Phase.ACTIVE
-                        && touches(vent.x(), vent.y() - Vent.STEAM_HEIGHT, vent.y(), Vent.HALF_WIDTH)) {
+                        && touchesDeckHazard(vent.x(), vent.y(), Vent.STEAM_HEIGHT, Vent.HALF_WIDTH)) {
+                    loseLife();
+                    return;
+                }
+            }
+            for (Spikes spikes : level.spikes()) {
+                double halfWidth = (spikes.right() - spikes.left()) / 2.0;
+                if (touchesDeckHazard(spikes.left() + halfWidth, spikes.y(), Spikes.HEIGHT, halfWidth)) {
                     loseLife();
                     return;
                 }
@@ -207,6 +220,12 @@ final class Game {
 
     boolean isFalling() {
         return fallSpeed > 0;
+    }
+
+    int collapseAge(int index) {
+        int elapsed = tick - dropStartedAt[index];
+        return dropStartedAt[index] == 0 || elapsed >= level().platforms().get(index).dropDelay() + PLATFORM_REBUILD_TICKS
+                ? -1 : elapsed;
     }
 
     private void attachToLadder(int direction) {
@@ -265,26 +284,40 @@ final class Game {
         grounded = false;
         if (fallSpeed >= 0) {
             // Check from top to bottom so a fall lands on the first deck it crosses.
-            for (Platform platform : level().platforms().reversed()) {
-                if (feet <= platform.y() && nextFeet >= platform.y() && platform.supports(x, HALF_WIDTH)) {
-                    feet = platform.y();
-                    if (fallSpeed > 1.0) {
-                        landingTicks = 4;
-                        animationDistance = 0;
-                    }
-                    fallSpeed = 0;
-                    grounded = true;
-                    animationDistance += distance;
-                    return;
+            List<Platform> platforms = level().platforms();
+            for (int i = platforms.size() - 1; i >= 0; i--) {
+                Platform platform = platforms.get(i);
+                if (feet > platform.y() || nextFeet < platform.y() || !platform.supports(x, HALF_WIDTH)) {
+                    continue;
                 }
+                int age = collapseAge(i);
+                if (age >= platform.dropDelay()) {
+                    continue;
+                }
+                if (platform.canDrop() && age < 0) {
+                    dropStartedAt[i] = tick;
+                }
+                feet = platform.y();
+                if (fallSpeed > 1.0) {
+                    landingTicks = 4;
+                    animationDistance = 0;
+                }
+                fallSpeed = 0;
+                grounded = true;
+                animationDistance += distance;
+                return;
             }
         }
         feet = nextFeet;
         fallSpeed += isFalling() ? FALL_GRAVITY : RISE_GRAVITY;
     }
 
-    private boolean touches(double center, int top, int bottom, int halfWidth) {
+    private boolean touches(double center, int top, int bottom, double halfWidth) {
         return Math.abs(x - center) < HALF_WIDTH + halfWidth && feet > top && feet - PLAYER_HEIGHT < bottom;
+    }
+
+    private boolean touchesDeckHazard(double center, int deckY, int height, double halfWidth) {
+        return feet <= deckY && touches(center, deckY - height, deckY, halfWidth);
     }
 
     private void loseLife() {
@@ -298,6 +331,7 @@ final class Game {
     }
 
     private void respawn() {
+        Arrays.fill(dropStartedAt, 0);
         x = level().spawnX();
         feet = level().platforms().getFirst().y();
         previousX = x;

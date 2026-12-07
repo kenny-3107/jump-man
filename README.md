@@ -1,11 +1,11 @@
 # SKUPPS JUMP !
 
-SKUPPS JUMP ! is a black-and-white arcade platformer for Windows with a 16-bit-era pixel-art style. Climb Signal Tower, Relay Works, and Steam Shaft. Jump over patrol robots and collect every chip to activate each antenna. You have three lives for the run, and your remaining lives and score carry across levels.
+SKUPPS JUMP ! is a black-and-white arcade platformer for Windows with a 16-bit-era pixel-art style. The playtest has five levels, from Signal Tower to Echo Core. Jump over patrol robots and collect every chip to activate each antenna. You have three lives for the run, and your remaining lives and score carry across levels.
 
 ## Install and play
 
-1. [Download the v0.1.5 Windows x64 installer](https://github.com/SkuppaCodes112/jump-man/releases/download/v0.1.5/SKUPPS-JUMP-0.1.5-Windows-x64.exe). Java is included.
-2. Open **SKUPPS-JUMP-0.1.5-Windows-x64.exe** and follow the setup prompts.
+1. [Download the five-level Windows x64 playtest installer](https://github.com/SkuppaCodes112/jump-man/releases/download/v0.1.6-playtest/SKUPPS-JUMP-0.1.6-Playtest-Windows-x64.exe). Java is included.
+2. Open **SKUPPS-JUMP-0.1.6-Playtest-Windows-x64.exe** and follow the setup prompts.
 3. Open **SKUPPS JUMP !** from the Windows Start menu and press **Enter** to watch the intro. Press **Esc** to skip it.
 
 Skupps tunes to 13.7 FM looking for jazz and gets pulled through a portal into the radio. Collect signal chips and reach the antennas to tune your way home.
@@ -13,6 +13,8 @@ Skupps tunes to 13.7 FM looking for jazz and gets pulled through a portal into t
 Collect three chips and reach the antenna in Signal Tower. Press **Enter** on the level-clear screen to start Relay Works, where you’ll jump across gaps and collect four chips.
 
 Clear Relay Works to reach Steam Shaft. When a vent gives a warning puff, wait for the steam to stop before crossing.
+
+Static Yard adds spikes and cracked platforms. Jump over the spikes and move off a cracked platform before it drops. Echo Core gives you less time on its cracked platform and combines it with steam and faster patrols.
 
 ### Controls
 
